@@ -67,6 +67,7 @@
 
     // Standard Photo Size Presets (dimensions in mm)
     const PHOTO_PRESETS = {
+        '31x38.5': { width: 31, height: 38.5, label: 'Default Custom Size (31×38.5 mm)' },
         '35x45': { width: 35, height: 45, label: 'India / UK / Schengen (35×45 mm)' },
         '51x51': { width: 51, height: 51, label: 'USA / India OCI 2×2" (51×51 mm)' },
         '50x70': { width: 50, height: 70, label: 'Canada Passport / PR (50×70 mm)' },
@@ -88,8 +89,8 @@
     };
 
     // Dynamic photo dimensions (will be updated based on selection)
-    let PHOTO_WIDTH = mmToPixels(35);   // Default 35mm at 300 DPI
-    let PHOTO_HEIGHT = mmToPixels(45);  // Default 45mm at 300 DPI
+    let PHOTO_WIDTH = mmToPixels(31);
+    let PHOTO_HEIGHT = mmToPixels(38.5);
 
     let uploadedImages = []; // Array to store multiple images
 
@@ -105,9 +106,11 @@
     const borderSubControls = document.getElementById('borderSubControls');
     const enableCutLines = document.getElementById('enableCutLines');
     const cutLineStyleSelect = document.getElementById('cutLineStyleSelect');
+    const cutLineColorPicker = document.getElementById('cutLineColorPicker');
     const cutLinesSubControls = document.getElementById('cutLinesSubControls');
     const generateBtn = document.getElementById('generatePdf');
     const canvas = document.getElementById('photoCanvas');
+    const previewEmptyState = document.getElementById('previewEmptyState');
     const ctx = canvas.getContext('2d');
     const themeToggle = document.getElementById('themeToggle');
     const themeIcon = document.querySelector('.theme-icon');
@@ -159,7 +162,7 @@
         }
 
         try {
-            const dataUrl = targetCanvas.toDataURL('image/jpeg', 1.0);
+            const dataUrl = targetCanvas.toDataURL('image/png');
             
             let printIframe = document.getElementById('printIframe');
             if (!printIframe) {
@@ -271,6 +274,14 @@
         });
     }
 
+    if (cutLineColorPicker) {
+        cutLineColorPicker.addEventListener('input', () => {
+            if (uploadedImages.length > 0) {
+                renderPreview();
+            }
+        });
+    }
+
     // Helper function to convert mm to pixels
     function mmToPixels(mm) {
         return Math.round((mm / MM_TO_INCH) * DPI);
@@ -331,8 +342,8 @@
 
     // Handle custom size input changes
     function handleCustomSizeChange() {
-        const width = parseFloat(customWidth.value) || 35;
-        const height = parseFloat(customHeight.value) || 45;
+        const width = parseFloat(customWidth.value) || 31;
+        const height = parseFloat(customHeight.value) || 38.5;
         
         PHOTO_WIDTH = mmToPixels(width);
         PHOTO_HEIGHT = mmToPixels(height);
@@ -346,7 +357,7 @@
     }
 
     // Initialize badge on startup
-    updateSizeBadge(35, 45);
+    updateSizeBadge(31, 38.5);
 
     function handleImageUpload(event) {
         const file = event.target.files[0];
@@ -454,6 +465,7 @@
             if (imageList) imageList.remove();
             ctx.fillStyle = 'white';
             ctx.fillRect(0, 0, A4_WIDTH, A4_HEIGHT);
+            renderPreview();
         } else {
             updateImageList();
             renderPreview();
@@ -461,6 +473,10 @@
     }
 
     function renderPreview() {
+        const hasPhotos = uploadedImages.length > 0;
+        canvas.hidden = !hasPhotos;
+        previewEmptyState.hidden = hasPhotos;
+
         if (uploadedImages.length === 0) {
             printBtn.style.display = 'none';
             generateBtn.style.display = 'none';
@@ -497,7 +513,7 @@
 
                 const currentItem = uploadedImages[currentImageIndex];
 
-                // Draw photo without cropping or zooming - show entire original
+                // Fill the selected photo size while preserving the image aspect ratio.
                 drawPhoto(currentItem.image, x, y, PHOTO_WIDTH, PHOTO_HEIGHT);
 
                 currentImageCount++;
@@ -518,6 +534,7 @@
             const colsUsed = Math.min(totalRendered, photosPerRow);
             const rowsUsed = Math.ceil(totalRendered / photosPerRow);
             const cutStyle = cutLineStyleSelect ? cutLineStyleSelect.value : 'dashed';
+            const cutColor = cutLineColorPicker ? cutLineColorPicker.value : '#ffffff';
             drawCuttingGuides(ctx, {
                 margin: MARGIN,
                 spacing: currentSpacing,
@@ -526,7 +543,7 @@
                 colsUsed: colsUsed,
                 rowsUsed: rowsUsed,
                 style: cutStyle,
-                color: '#333333',
+                color: cutColor,
                 lineWidth: 2,
                 showScissors: true,
                 canvasWidth: A4_WIDTH,
@@ -631,33 +648,22 @@
     }
 
     function drawPhoto(img, x, y, width, height) {
-        // Calculate scaling to fit entire image within the box (contain mode)
-        const imgAspect = img.width / img.height;
-        const boxAspect = width / height;
+        const sourceAspect = img.width / img.height;
+        const targetAspect = width / height;
+        let sourceX = 0;
+        let sourceY = 0;
+        let sourceWidth = img.width;
+        let sourceHeight = img.height;
 
-        let drawWidth, drawHeight, offsetX, offsetY;
-
-        // Scale to fit the entire image without cropping
-        if (imgAspect > boxAspect) {
-            // Image is wider - fit by width
-            drawWidth = width;
-            drawHeight = width / imgAspect;
-            offsetX = 0;
-            offsetY = (height - drawHeight) / 2;
+        if (sourceAspect > targetAspect) {
+            sourceWidth = img.height * targetAspect;
+            sourceX = (img.width - sourceWidth) / 2;
         } else {
-            // Image is taller - fit by height
-            drawHeight = height;
-            drawWidth = height * imgAspect;
-            offsetX = (width - drawWidth) / 2;
-            offsetY = 0;
+            sourceHeight = img.width / targetAspect;
+            sourceY = (img.height - sourceHeight) / 2;
         }
 
-        // Fill background with white in case image doesn't fill the box
-        ctx.fillStyle = 'white';
-        ctx.fillRect(x, y, width, height);
-
-        // Draw the entire image without clipping - no zoom, no crop
-        ctx.drawImage(img, x + offsetX, y + offsetY, drawWidth, drawHeight);
+        ctx.drawImage(img, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
 
         // Draw black border around passport photo if enabled
         const hasBorder = enableBorder ? enableBorder.checked : true;
@@ -685,10 +691,10 @@
         });
 
         // Convert canvas to image
-        const imgData = canvas.toDataURL('image/jpeg', 1.0);
+        const imgData = canvas.toDataURL('image/png');
         
         // Add image to PDF (A4 size: 210mm x 297mm)
-        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+        pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
         
         // Save PDF
         const timestamp = new Date().toISOString().slice(0, 10);

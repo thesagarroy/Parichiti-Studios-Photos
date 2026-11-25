@@ -65,6 +65,7 @@
 
     // Standard Photo Size Presets (dimensions in mm)
     const PHOTO_PRESETS = {
+        '31x38.5': { width: 31, height: 38.5, label: 'Default Custom Size (31×38.5 mm)' },
         '35x45': { width: 35, height: 45, label: 'India / UK / Schengen (35×45 mm)' },
         '51x51': { width: 51, height: 51, label: 'USA / India OCI 2×2" (51×51 mm)' },
         '50x70': { width: 50, height: 70, label: 'Canada Passport / PR (50×70 mm)' },
@@ -89,8 +90,8 @@
     let originalImage = null;
     let cropper = null;
     let croppedCanvas = null;
-    let PHOTO_WIDTH = Math.round((35 / MM_TO_INCH) * DPI);
-    let PHOTO_HEIGHT = Math.round((45 / MM_TO_INCH) * DPI);
+    let PHOTO_WIDTH = Math.round((31 / MM_TO_INCH) * DPI);
+    let PHOTO_HEIGHT = Math.round((38.5 / MM_TO_INCH) * DPI);
     let adjustments = {
         brightness: 0,
         contrast: 100,
@@ -108,7 +109,7 @@
     let cutLineSettings = {
         enabled: true,
         style: 'dashed',
-        color: '#333333'
+        color: '#ffffff'
     };
 
     // DOM Elements
@@ -333,7 +334,7 @@
     });
 
     document.getElementById('noCrop').addEventListener('click', () => {
-        // Use the original image as-is, no cropping or resizing
+        // Automatically crop to the selected size without manual crop adjustments.
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = originalImage.width;
         tempCanvas.height = originalImage.height;
@@ -342,10 +343,6 @@
         ctx.drawImage(originalImage, 0, 0);
         
         croppedCanvas = tempCanvas;
-        
-        // Update PHOTO_WIDTH and PHOTO_HEIGHT to match original image dimensions
-        PHOTO_WIDTH = originalImage.width;
-        PHOTO_HEIGHT = originalImage.height;
         
         showSection(previewArea);
         hideCard(cropToolsCard);
@@ -461,6 +458,25 @@
         if (croppedCanvas) renderPreview();
     });
 
+    function drawImageCover(targetCtx, image, x, y, width, height) {
+        const sourceAspect = image.width / image.height;
+        const targetAspect = width / height;
+        let sourceX = 0;
+        let sourceY = 0;
+        let sourceWidth = image.width;
+        let sourceHeight = image.height;
+
+        if (sourceAspect > targetAspect) {
+            sourceWidth = image.height * targetAspect;
+            sourceX = (image.width - sourceWidth) / 2;
+        } else {
+            sourceHeight = image.width / targetAspect;
+            sourceY = (image.height - sourceHeight) / 2;
+        }
+
+        targetCtx.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+    }
+
     // Render Preview
     function renderPreview() {
         if (!croppedCanvas) return;
@@ -483,7 +499,7 @@
         `;
         
         // Draw image
-        ctx.drawImage(croppedCanvas, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
+        drawImageCover(ctx, croppedCanvas, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
         
         // Reset filter
         ctx.filter = 'none';
@@ -585,7 +601,7 @@
                 colsUsed: colsUsed,
                 rowsUsed: rowsUsed,
                 style: cutLineSettings.style,
-                color: cutLineSettings.color || '#333333',
+                color: cutLineSettings.color || '#ffffff',
                 lineWidth: 2,
                 showScissors: true,
                 canvasWidth: A4_WIDTH,
@@ -823,8 +839,8 @@
     }
 
     function updatePhotoSizeFromCustom() {
-        const width = parseFloat(customWidth?.value) || 35;
-        const height = parseFloat(customHeight?.value) || 45;
+        const width = parseFloat(customWidth?.value) || 31;
+        const height = parseFloat(customHeight?.value) || 38.5;
         PHOTO_WIDTH = mmToPixels(width);
         PHOTO_HEIGHT = mmToPixels(height);
         updateSizeBadge(width, height);
@@ -851,7 +867,7 @@
             blur(${adjustments.blur}px)
         `;
         
-        tempCtx.drawImage(croppedCanvas, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
+        drawImageCover(tempCtx, croppedCanvas, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
         tempCtx.filter = 'none';
         
         // Apply exposure
@@ -890,7 +906,7 @@
     }
 
     // Initialize size badge
-    updateSizeBadge(35, 45);
+    updateSizeBadge(31, 38.5);
 
     // Border Event Listeners
     if (enableBorder) {
@@ -959,7 +975,7 @@
 
     if (cutLineColorPicker) {
         cutLineColorPicker.addEventListener('input', (e) => {
-            cutLineSettings.color = e.target.value || '#333333';
+            cutLineSettings.color = e.target.value || '#ffffff';
             if (a4Area && a4Area.style.display !== 'none') {
                 generateA4Layout();
             }
@@ -974,7 +990,7 @@
         }
 
         try {
-            const dataUrl = targetCanvas.toDataURL('image/jpeg', 1.0);
+            const dataUrl = targetCanvas.toDataURL('image/png');
             
             let printIframe = document.getElementById('printIframe');
             if (!printIframe) {
@@ -1065,8 +1081,8 @@
             format: 'a4'
         });
         
-        const imgData = a4Canvas.toDataURL('image/jpeg', 1.0);
-        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+        const imgData = a4Canvas.toDataURL('image/png');
+        pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
         pdf.save('passport-photos.pdf');
     });
 
