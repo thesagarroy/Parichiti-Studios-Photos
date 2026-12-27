@@ -608,7 +608,7 @@
     }
 
     function getSpacing() {
-        return photoSpacingSelect ? parseInt(photoSpacingSelect.value) : 30;
+        return photoSpacingSelect ? parseInt(photoSpacingSelect.value) : 50;
     }
 
     // Update Size Information Badge

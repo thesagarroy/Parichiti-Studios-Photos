@@ -5,7 +5,7 @@
  * for the passport photo generator PWA.
  */
 
-const CACHE_NAME = 'passport-photo-v6';
+const CACHE_NAME = 'passport-photo-v7';
 const urlsToCache = [
   './',
   './index.html',
@@ -70,42 +70,36 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch event - serve from cache, fallback to network
+// Fetch event - network first for app files so updates reach existing users immediately
 self.addEventListener('fetch', (event) => {
+  const requestUrl = new URL(event.request.url);
+
+  if (requestUrl.origin !== self.location.origin) {
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request)
+    fetch(event.request)
       .then((response) => {
-        // Cache hit - return response
-        if (response) {
-          return response;
-        }
-        
-        // Clone the request
-        const fetchRequest = event.request.clone();
-        
-        return fetch(fetchRequest).then((response) => {
-          // Check if valid response
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
-          }
-          
-          // Clone the response
+        if (response && response.status === 200) {
           const responseToCache = response.clone();
-          
-          // Cache the fetched resource
-          caches.open(CACHE_NAME)
-            .then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          
-          return response;
-        }).catch((error) => {
-          console.error('Service Worker: Fetch failed', error);
-          // Return a custom offline page if needed
-          return new Response('Offline - Please check your connection', {
-            status: 503,
-            statusText: 'Service Unavailable'
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseToCache);
           });
+        }
+        return response;
+      })
+      .catch(async () => {
+        const cachedResponse = await caches.match(event.request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        if (event.request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return new Response('Offline - resource unavailable', {
+          status: 503,
+          statusText: 'Service Unavailable'
         });
       })
   );
