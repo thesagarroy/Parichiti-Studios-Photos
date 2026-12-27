@@ -263,16 +263,12 @@
 
                     <!-- Photo Spacing Control -->
                     <div style="margin-top: 15px;">
-                        <div class="border-row">
-                            <label for="editorPhotoSpacingSelect" style="margin-bottom: 0; font-size: 14px; font-weight: 500;">
-                                Photo Spacing (ছবির ফাঁকা):
+                        <div class="slider-group" style="margin-bottom: 0;">
+                            <label for="editorPhotoSpacingSelect">
+                                <span>Photo Gap (ছবির ফাঁকা)</span>
+                                <span id="photoSpacingValue">8px</span>
                             </label>
-                            <select id="editorPhotoSpacingSelect" style="width: auto; padding: 6px 12px; font-size: 14px;">
-                                <option value="15">Compact / 15px (~1.3mm)</option>
-                                <option value="30" selected>Standard / 30px (~2.5mm)</option>
-                                <option value="50">Wide / 50px (~4.2mm)</option>
-                                <option value="0">Zero Gap / 0px (একসাথে)</option>
-                            </select>
+                            <input type="range" id="editorPhotoSpacingSelect" min="0" max="60" step="1" value="8" />
                         </div>
                     </div>
 
@@ -305,9 +301,9 @@
                         <div class="slider-group">
                             <label>
                                 <span>Border Width</span>
-                                <span id="borderWidthValue">3px</span>
+                                <span id="borderWidthValue">1px</span>
                             </label>
-                            <input type="range" id="borderWidthSlider" min="1" max="10" value="3" />
+                            <input type="range" id="borderWidthSlider" min="0" max="10" value="1" />
                         </div>
                         
                         <div class="border-row">

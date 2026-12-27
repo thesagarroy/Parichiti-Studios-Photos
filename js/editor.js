@@ -103,7 +103,7 @@
     let backgroundColor = '#ffffff';
     let borderSettings = {
         enabled: true,
-        width: 3,
+        width: 1,
         color: '#000000'
     };
     let cutLineSettings = {
@@ -128,6 +128,7 @@
     const sizeSelectionCard = document.getElementById('sizeSelectionCard');
     const editorPhotoSize = document.getElementById('editorPhotoSize');
     const editorPhotoSpacingSelect = document.getElementById('editorPhotoSpacingSelect');
+    const photoSpacingValue = document.getElementById('photoSpacingValue');
     const customSizeInputs = document.getElementById('customSizeInputs');
     const customWidth = document.getElementById('customWidth');
     const customHeight = document.getElementById('customHeight');
@@ -513,10 +514,10 @@
         }
 
         // Draw black border around passport photo if enabled
-        if (borderSettings.enabled) {
+        if (borderSettings.enabled && borderSettings.width > 0) {
             ctx.save();
             ctx.strokeStyle = borderSettings.color || '#000000';
-            ctx.lineWidth = borderSettings.width || 3;
+            ctx.lineWidth = borderSettings.width;
             ctx.strokeRect(
                 borderSettings.width / 2,
                 borderSettings.width / 2,
@@ -707,7 +708,7 @@
 
     // Spacing helper
     function getSpacing() {
-        return editorPhotoSpacingSelect ? parseInt(editorPhotoSpacingSelect.value) : 30;
+        return editorPhotoSpacingSelect ? parseInt(editorPhotoSpacingSelect.value) || 0 : 8;
     }
 
     // Update Size Information Badge
@@ -752,7 +753,11 @@
     }
 
     if (editorPhotoSpacingSelect) {
-        editorPhotoSpacingSelect.addEventListener('change', () => {
+        editorPhotoSpacingSelect.addEventListener('input', () => {
+            const spacingPx = getSpacing();
+            if (photoSpacingValue) {
+                photoSpacingValue.textContent = `${spacingPx}px`;
+            }
             const currentMmW = parseFloat(customWidth?.value) || 35;
             const currentMmH = parseFloat(customHeight?.value) || 45;
             updateSizeBadge(currentMmW, currentMmH);
@@ -879,10 +884,10 @@
         }
 
         // Draw black border around passport photo if enabled
-        if (borderSettings.enabled) {
+        if (borderSettings.enabled && borderSettings.width > 0) {
             tempCtx.save();
             tempCtx.strokeStyle = borderSettings.color || '#000000';
-            tempCtx.lineWidth = borderSettings.width || 3;
+            tempCtx.lineWidth = borderSettings.width;
             tempCtx.strokeRect(
                 borderSettings.width / 2,
                 borderSettings.width / 2,
@@ -926,7 +931,7 @@
 
     if (borderWidthSlider) {
         borderWidthSlider.addEventListener('input', (e) => {
-            borderSettings.width = parseInt(e.target.value) || 3;
+            borderSettings.width = parseInt(e.target.value) || 0;
             if (borderWidthValue) {
                 borderWidthValue.textContent = `${borderSettings.width}px`;
             }
