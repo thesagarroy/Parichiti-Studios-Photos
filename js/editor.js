@@ -1182,7 +1182,10 @@
 
     // Spacing helper
     function getSpacing() {
-        return editorPhotoSpacingSelect ? parseInt(editorPhotoSpacingSelect.value) || 0 : 8;
+        const spacingMm = editorPhotoSpacingSelect
+            ? parseFloat(editorPhotoSpacingSelect.value) || 0
+            : 3;
+        return mmToPixels(spacingMm);
     }
 
     // Update Size Information Badge
@@ -1228,9 +1231,9 @@
 
     if (editorPhotoSpacingSelect) {
         editorPhotoSpacingSelect.addEventListener('input', () => {
-            const spacingPx = getSpacing();
+            const spacingMm = parseFloat(editorPhotoSpacingSelect.value) || 0;
             if (photoSpacingValue) {
-                photoSpacingValue.textContent = `${spacingPx}px`;
+                photoSpacingValue.textContent = `${spacingMm} mm`;
             }
             const currentMmW = parseFloat(customWidth?.value) || 35;
             const currentMmH = parseFloat(customHeight?.value) || 45;

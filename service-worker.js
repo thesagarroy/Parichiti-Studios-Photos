@@ -5,7 +5,7 @@
  * for the passport photo generator PWA.
  */
 
-const CACHE_NAME = 'passport-photo-v7';
+const CACHE_NAME = 'passport-photo-v8';
 const urlsToCache = [
   './',
   './index.html',
