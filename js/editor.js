@@ -57,41 +57,74 @@
         localStorage.setItem('installPromptDismissed', 'true');
     });
 
+    // Windows Desktop App Integration
+    if (window.electronAPI && window.electronAPI.isElectron) {
+        if (installPrompt) {
+            installPrompt.style.display = 'none';
+        }
+        document.querySelectorAll('.status-pill').forEach(pill => {
+            pill.title = 'Parichiti Studios Windows Desktop App (100% Offline)';
+            const textSpan = pill.querySelector('span:last-child');
+            if (textSpan) textSpan.textContent = 'Windows App • 100% Offline';
+        });
+
+        if (window.electronAPI.onMenuAction) {
+            window.electronAPI.onMenuAction((action) => {
+                if (action === 'open-file') {
+                    if (window.electronAPI.openFileDialog) {
+                        window.electronAPI.openFileDialog().then(fileInfo => {
+                            if (fileInfo && fileInfo.dataUrl) {
+                                loadImageFromDataUrl(fileInfo.dataUrl);
+                            }
+                        });
+                    } else if (photoUpload) {
+                        photoUpload.click();
+                    }
+                } else if (action === 'save-file') {
+                    const downloadSingle = document.getElementById('downloadSingle');
+                    const downloadJPG = document.getElementById('downloadJPG');
+                    if (downloadSingle && downloadSingle.offsetParent !== null) {
+                        downloadSingle.click();
+                    } else if (downloadJPG && downloadJPG.offsetParent !== null) {
+                        downloadJPG.click();
+                    } else {
+                        alert('Please upload and process a photo first!');
+                    }
+                } else if (action === 'print-sheet') {
+                    window.location.href = 'print.html';
+                } else if (action === 'export-pdf') {
+                    const downloadPDF = document.getElementById('downloadPDF');
+                    if (downloadPDF) downloadPDF.click();
+                }
+            });
+        }
+    }
+
     // Constants
     const A4_WIDTH = 2480;
     const A4_HEIGHT = 3508;
     const DPI = 300;
     const MM_TO_INCH = 25.4;
 
-    // Standard Photo Size Presets (dimensions in mm)
+    // Standard Photo Size Presets for India (dimensions in mm)
     const PHOTO_PRESETS = {
-        '31x38.5': { width: 31, height: 38.5, label: 'Default Custom Size (31×38.5 mm)' },
-        '35x45': { width: 35, height: 45, label: 'India / UK / Schengen (35×45 mm)' },
-        '51x51': { width: 51, height: 51, label: 'USA / India OCI 2×2" (51×51 mm)' },
-        '50x70': { width: 50, height: 70, label: 'Canada Passport / PR (50×70 mm)' },
-        '40x50': { width: 40, height: 50, label: 'Bangladesh Passport / Visa (40×50 mm)' },
-        '35x50': { width: 35, height: 50, label: 'Malaysia / Singapore Visa (35×50 mm)' },
-        '33x48': { width: 33, height: 48, label: 'China Passport / Visa (33×48 mm)' },
-        '40x60': { width: 40, height: 60, label: 'UAE / Dubai / Saudi Visa (40×60 mm)' },
-        '35x45_au': { width: 35, height: 45, label: 'Australia / New Zealand (35×45 mm)' },
-        '35x45_jp': { width: 35, height: 45, label: 'Japan / South Korea (35×45 mm)' },
-        '35x45_sg': { width: 35, height: 45, label: 'Singapore Passport (35×45 mm)' },
-        '25x35': { width: 25, height: 35, label: 'India PAN Card / Exam (25×35 mm)' },
-        '25x30': { width: 25, height: 30, label: 'Stamp Size - Standard (25×30 mm)' },
-        '30.5x38': { width: 30.5, height: 38, label: 'Stamp Size - Classic (30.5×38 mm)' },
-        '20x25': { width: 20, height: 25, label: 'Stamp Size - Mini (20×25 mm)' },
-        '38x51': { width: 38.1, height: 50.8, label: '1.5 × 2 Inch (38.1×50.8 mm)' },
-        '63.5x89': { width: 63.5, height: 88.9, label: '2R Wallet Size (63.5×89 mm)' },
-        '89x127': { width: 88.9, height: 127, label: '3R Card Photo (89×127 mm)' },
-        '101.6x152.4': { width: 101.6, height: 152.4, label: '4R Print Size (101.6×152.4 mm)' }
+        '35x45': { width: 35, height: 45, label: 'Indian Passport / Govt Exam (35×45 mm / 1.38×1.77 in)' },
+        '25x35': { width: 25, height: 35, label: 'PAN Card - NSDL / UTIITSL (25×35 mm / 0.98×1.38 in)' },
+        '30.5x38': { width: 30.5, height: 38, label: 'Classic Studio Stamp (30.5×38 mm / 1.2×1.5 in)' },
+        '25x30': { width: 25, height: 30, label: 'Stamp Size - Standard (25×30 mm / 0.98×1.18 in)' },
+        '20x25': { width: 20, height: 25, label: 'Stamp Size - Mini (20×25 mm / 0.79×0.98 in)' },
+        '51x51': { width: 51, height: 51, label: 'USA Visa / OCI (51×51 mm / 2×2 in)' },
+        '101.6x152.4': { width: 101.6, height: 152.4, label: 'NEET Postcard / 4R (102×152 mm / 4×6 in)' }
     };
 
     // State
     let originalImage = null;
     let cropper = null;
     let croppedCanvas = null;
-    let PHOTO_WIDTH = Math.round((31 / MM_TO_INCH) * DPI);
-    let PHOTO_HEIGHT = Math.round((38.5 / MM_TO_INCH) * DPI);
+    let rawCroppedCanvas = null;
+    let editorBgTolerance = 35;
+    let PHOTO_WIDTH = Math.round((35 / MM_TO_INCH) * DPI);
+    let PHOTO_HEIGHT = Math.round((45 / MM_TO_INCH) * DPI);
     let adjustments = {
         brightness: 0,
         contrast: 100,
@@ -109,7 +142,7 @@
     let cutLineSettings = {
         enabled: true,
         style: 'dashed',
-        color: '#ffffff'
+        color: '#333333'
     };
 
     // DOM Elements
@@ -125,6 +158,9 @@
     
     const cropToolsCard = document.getElementById('cropToolsCard');
     const adjustmentsCard = document.getElementById('adjustmentsCard');
+    const bgColorCard = document.getElementById('bgColorCard');
+    const editorBgColorPicker = document.getElementById('editorBgColorPicker');
+    const editorBgHexDisplay = document.getElementById('editorBgHexDisplay');
     const sizeSelectionCard = document.getElementById('sizeSelectionCard');
     const editorPhotoSize = document.getElementById('editorPhotoSize');
     const editorPhotoSpacingSelect = document.getElementById('editorPhotoSpacingSelect');
@@ -146,6 +182,13 @@
     const cutLineStyleSelect = document.getElementById('cutLineStyleSelect');
     const cutLineColorPicker = document.getElementById('cutLineColorPicker');
     const cutLinesControls = document.getElementById('cutLinesControls');
+    
+    // Background Remover Elements
+    const editorAutoRemoveBgBtn = document.getElementById('editorAutoRemoveBgBtn');
+    const editorResetBgBtn = document.getElementById('editorResetBgBtn');
+    const editorBgToleranceBox = document.getElementById('editorBgToleranceBox');
+    const editorBgToleranceSlider = document.getElementById('editorBgToleranceSlider');
+    const editorBgToleranceVal = document.getElementById('editorBgToleranceVal');
     
     const themeToggle = document.getElementById('themeToggle');
     const themeIcon = document.querySelector('.theme-icon');
@@ -219,15 +262,43 @@
     }
 
     function loadImage(file) {
+        if (!file) return;
+
+        const isImageMime = file.type && file.type.startsWith('image/');
+        const isImageExt = /\.(jpe?g|png|webp|bmp|gif|avif|tiff?)$/i.test(file.name || '');
+        if (!isImageMime && !isImageExt) {
+            alert('Please select a valid image file (JPG, PNG, WebP).');
+            return;
+        }
+
         const reader = new FileReader();
         reader.onload = (e) => {
             originalImage = new Image();
             originalImage.onload = () => {
                 initCropper();
+                if (photoUpload) photoUpload.value = '';
+            };
+            originalImage.onerror = () => {
+                alert('Could not decode the selected image file. Please try another.');
             };
             originalImage.src = e.target.result;
         };
+        reader.onerror = () => {
+            alert('Could not read the selected image file.');
+        };
         reader.readAsDataURL(file);
+    }
+
+    function loadImageFromDataUrl(dataUrl) {
+        originalImage = new Image();
+        originalImage.onload = () => {
+            initCropper();
+            if (photoUpload) photoUpload.value = '';
+        };
+        originalImage.onerror = () => {
+            alert('Could not decode the selected image file. Please try another.');
+        };
+        originalImage.src = dataUrl;
     }
 
     // Cropper Initialization
@@ -329,13 +400,24 @@
         showSection(previewArea);
         hideCard(cropToolsCard);
         showCard(adjustmentsCard);
+        showCard(bgColorCard);
         showCard(borderCard);
         
+        // Cache unmasked crop for background removal & sensitivity adjustments
+        rawCroppedCanvas = document.createElement('canvas');
+        rawCroppedCanvas.width = croppedCanvas.width;
+        rawCroppedCanvas.height = croppedCanvas.height;
+        const rawCtx = rawCroppedCanvas.getContext('2d');
+        rawCtx.drawImage(croppedCanvas, 0, 0);
+
+        if (editorResetBgBtn) editorResetBgBtn.style.display = 'none';
+        if (editorBgToleranceBox) editorBgToleranceBox.style.display = 'none';
+
         renderPreview();
     });
 
     document.getElementById('noCrop').addEventListener('click', () => {
-        // Automatically crop to the selected size without manual crop adjustments.
+        // Use the original image as-is, no cropping or resizing
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = originalImage.width;
         tempCanvas.height = originalImage.height;
@@ -345,11 +427,26 @@
         
         croppedCanvas = tempCanvas;
         
+        // Update PHOTO_WIDTH and PHOTO_HEIGHT to match original image dimensions
+        PHOTO_WIDTH = originalImage.width;
+        PHOTO_HEIGHT = originalImage.height;
+        
         showSection(previewArea);
         hideCard(cropToolsCard);
         showCard(adjustmentsCard);
+        showCard(bgColorCard);
         showCard(borderCard);
         
+        // Cache unmasked crop for background removal & sensitivity adjustments
+        rawCroppedCanvas = document.createElement('canvas');
+        rawCroppedCanvas.width = croppedCanvas.width;
+        rawCroppedCanvas.height = croppedCanvas.height;
+        const rawCtx = rawCroppedCanvas.getContext('2d');
+        rawCtx.drawImage(croppedCanvas, 0, 0);
+
+        if (editorResetBgBtn) editorResetBgBtn.style.display = 'none';
+        if (editorBgToleranceBox) editorBgToleranceBox.style.display = 'none';
+
         renderPreview();
     });
 
@@ -357,6 +454,7 @@
         showSection(cropArea);
         showCard(cropToolsCard);
         hideCard(adjustmentsCard);
+        hideCard(bgColorCard);
         hideCard(borderCard);
         hideCard(cutLinesCard);
     });
@@ -459,23 +557,398 @@
         if (croppedCanvas) renderPreview();
     });
 
-    function drawImageCover(targetCtx, image, x, y, width, height) {
-        const sourceAspect = image.width / image.height;
-        const targetAspect = width / height;
-        let sourceX = 0;
-        let sourceY = 0;
-        let sourceWidth = image.width;
-        let sourceHeight = image.height;
+    // Smart Edge-Floodfill Background Removal (Client-side Canvas)
+    function processBackgroundRemoval(sourceCanvas, tolerance) {
+        const w = sourceCanvas.width;
+        const h = sourceCanvas.height;
 
-        if (sourceAspect > targetAspect) {
-            sourceWidth = image.height * targetAspect;
-            sourceX = (image.width - sourceWidth) / 2;
-        } else {
-            sourceHeight = image.width / targetAspect;
-            sourceY = (image.height - sourceHeight) / 2;
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = w;
+        tempCanvas.height = h;
+        const tempCtx = tempCanvas.getContext('2d');
+        tempCtx.drawImage(sourceCanvas, 0, 0);
+
+        const imgData = tempCtx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        // Sample corner & top-edge background color
+        let rSum = 0, gSum = 0, bSum = 0, count = 0;
+        const samplePoints = [
+            [0, 0], [1, 0], [2, 0], [w - 1, 0], [w - 2, 0], [w - 3, 0],
+            [0, 1], [w - 1, 1],
+            [Math.floor(w * 0.25), 0], [Math.floor(w * 0.5), 0], [Math.floor(w * 0.75), 0]
+        ];
+
+        for (const [sx, sy] of samplePoints) {
+            if (sx >= 0 && sx < w && sy >= 0 && sy < h) {
+                const idx = (sy * w + sx) * 4;
+                rSum += data[idx];
+                gSum += data[idx + 1];
+                bSum += data[idx + 2];
+                count++;
+            }
         }
 
-        targetCtx.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+        const bgR = rSum / (count || 1);
+        const bgG = gSum / (count || 1);
+        const bgB = bSum / (count || 1);
+
+        const tolSq = tolerance * tolerance;
+        const featherStart = tolerance * 0.65;
+        const featherStartSq = featherStart * featherStart;
+
+        const visited = new Uint8Array(w * h);
+        const queue = [];
+
+        // Start flood-fill from top border and side borders
+        for (let x = 0; x < w; x++) {
+            queue.push(x, 0);
+            visited[x] = 1;
+        }
+        const maxH = Math.floor(h * 0.9);
+        for (let y = 1; y < maxH; y++) {
+            queue.push(0, y);
+            visited[y * w] = 1;
+            queue.push(w - 1, y);
+            visited[y * w + (w - 1)] = 1;
+        }
+
+        let head = 0;
+        while (head < queue.length) {
+            const cx = queue[head++];
+            const cy = queue[head++];
+            const cIdx = (cy * w + cx) * 4;
+
+            const dr = data[cIdx] - bgR;
+            const dg = data[cIdx + 1] - bgG;
+            const db = data[cIdx + 2] - bgB;
+            const distSq = dr * dr + dg * dg + db * db;
+
+            if (distSq <= tolSq) {
+                if (distSq <= featherStartSq) {
+                    data[cIdx + 3] = 0;
+                } else {
+                    const dist = Math.sqrt(distSq);
+                    const alpha = Math.floor(((dist - featherStart) / (tolerance - featherStart)) * 255);
+                    data[cIdx + 3] = Math.min(data[cIdx + 3], alpha);
+                }
+
+                const neighbors = [
+                    [cx + 1, cy], [cx - 1, cy],
+                    [cx, cy + 1], [cx, cy - 1]
+                ];
+
+                for (const [nx, ny] of neighbors) {
+                    if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                        const nPos = ny * w + nx;
+                        if (!visited[nPos]) {
+                            visited[nPos] = 1;
+                            queue.push(nx, ny);
+                        }
+                    }
+                }
+            }
+        }
+
+        tempCtx.putImageData(imgData, 0, 0);
+        return tempCanvas;
+    }
+
+    // ==========================================================================
+    // Studio AI Background Removal Engine & Live Controls for Pro Editor
+    // ==========================================================================
+    let editorChosenAiModel = 'fast'; // 'fast' (MediaPipe HD - Instant & 100% Offline) or 'ultra' (RMBG-1.4)
+    let editorCachedFloatMask = null;
+    let editorBgFeather = 16;
+    let editorBgEdgeShift = -1;
+    let editorBgDefringe = true;
+
+    // Retouch Brush State
+    let isBrushEnabled = false;
+    let brushMode = 'erase'; // 'erase' or 'restore'
+    let brushSize = 25;
+    let isMouseDownOnCanvas = false;
+
+    // DOM Elements
+    const editorModelUltraChip = document.getElementById('editorModelUltraChip');
+    const editorModelFastChip = document.getElementById('editorModelFastChip');
+    const editorAiModelStatusBox = document.getElementById('editorAiModelStatusBox');
+    const editorAiModelStatusText = document.getElementById('editorAiModelStatusText');
+    const editorAiModelPercentText = document.getElementById('editorAiModelPercentText');
+    const editorAiProgressBar = document.getElementById('editorAiProgressBar');
+
+    const editorBgFeatherSlider = document.getElementById('editorBgFeatherSlider');
+    const editorBgFeatherVal = document.getElementById('editorBgFeatherVal');
+    const editorBgEdgeShiftSlider = document.getElementById('editorBgEdgeShiftSlider');
+    const editorBgEdgeShiftVal = document.getElementById('editorBgEdgeShiftVal');
+    const editorBgDefringeToggle = document.getElementById('editorBgDefringeToggle');
+
+    const toggleTouchupBrushBtn = document.getElementById('toggleTouchupBrushBtn');
+    const touchupBrushControls = document.getElementById('touchupBrushControls');
+    const brushModeErase = document.getElementById('brushModeErase');
+    const brushModeRestore = document.getElementById('brushModeRestore');
+    const brushSizeSlider = document.getElementById('brushSizeSlider');
+    const brushSizeVal = document.getElementById('brushSizeVal');
+
+    // Model Selector switching
+    if (editorModelUltraChip && editorModelFastChip) {
+        editorModelUltraChip.addEventListener('click', () => {
+            editorChosenAiModel = 'ultra';
+            editorModelUltraChip.classList.add('active');
+            editorModelFastChip.classList.remove('active');
+            const r = editorModelUltraChip.querySelector('input[type="radio"]');
+            if (r) r.checked = true;
+            editorCachedFloatMask = null;
+        });
+
+        editorModelFastChip.addEventListener('click', () => {
+            editorChosenAiModel = 'fast';
+            editorModelFastChip.classList.add('active');
+            editorModelUltraChip.classList.remove('active');
+            const r = editorModelFastChip.querySelector('input[type="radio"]');
+            if (r) r.checked = true;
+            editorCachedFloatMask = null;
+        });
+    }
+
+    // Instant real-time update using cached probability mask
+    function updateEditorLiveMatte() {
+        if (!rawCroppedCanvas || !editorCachedFloatMask) return;
+        const matte = window.MattingEngine.processMatte(rawCroppedCanvas, editorCachedFloatMask, {
+            tolerance: editorBgTolerance,
+            feather: editorBgFeather,
+            edgeShift: editorBgEdgeShift,
+            defringe: editorBgDefringe,
+            fillHoles: true,
+            useGuidedFilter: true
+        });
+        croppedCanvas = matte.canvas;
+        renderPreview();
+        if (a4Area && a4Area.style.display !== 'none') {
+            generateA4Layout();
+        }
+    }
+
+    if (editorAutoRemoveBgBtn) {
+        editorAutoRemoveBgBtn.addEventListener('click', async () => {
+            if (!croppedCanvas) return;
+            if (!rawCroppedCanvas) {
+                rawCroppedCanvas = document.createElement('canvas');
+                rawCroppedCanvas.width = croppedCanvas.width;
+                rawCroppedCanvas.height = croppedCanvas.height;
+                const rCtx = rawCroppedCanvas.getContext('2d');
+                rCtx.drawImage(croppedCanvas, 0, 0);
+            }
+
+            editorAutoRemoveBgBtn.disabled = true;
+            editorAutoRemoveBgBtn.innerHTML = '<span>⏳ Processing AI Cutout...</span>';
+            if (editorAiModelStatusBox) {
+                editorAiModelStatusBox.style.display = 'block';
+                if (editorAiModelStatusText) editorAiModelStatusText.textContent = 'Initializing AI model...';
+                if (editorAiProgressBar) editorAiProgressBar.style.width = '15%';
+                if (editorAiModelPercentText) editorAiModelPercentText.textContent = '';
+            }
+
+            try {
+                if (!editorCachedFloatMask) {
+                    if (editorChosenAiModel === 'ultra' && window.MattingEngine?.extractMaskUltra) {
+                        try {
+                            const res = await window.MattingEngine.extractMaskUltra(rawCroppedCanvas, (prog) => {
+                                if (!editorAiModelStatusBox) return;
+                                if (prog.status === 'downloading' && prog.percent !== undefined) {
+                                    if (editorAiModelStatusText) editorAiModelStatusText.textContent = 'Downloading Ultra AI weights...';
+                                    if (editorAiProgressBar) editorAiProgressBar.style.width = `${prog.percent}%`;
+                                    if (editorAiModelPercentText) editorAiModelPercentText.textContent = `${prog.percent}%`;
+                                } else if (prog.status === 'processing') {
+                                    if (editorAiModelStatusText) editorAiModelStatusText.textContent = 'Analyzing portrait contours...';
+                                    if (editorAiProgressBar) editorAiProgressBar.style.width = '85%';
+                                    if (editorAiModelPercentText) editorAiModelPercentText.textContent = '';
+                                }
+                            });
+                            editorCachedFloatMask = res.floatMask;
+                        } catch (ultraErr) {
+                            console.warn('Ultra AI failed or offline, falling back to Fast AI:', ultraErr);
+                            if (editorAiModelStatusText) editorAiModelStatusText.textContent = 'Switching to Fast Studio AI...';
+                            const res = await window.MattingEngine.extractMaskFast(rawCroppedCanvas);
+                            editorCachedFloatMask = res.floatMask;
+                        }
+                    } else {
+                        if (editorAiModelStatusText) editorAiModelStatusText.textContent = 'Running Fast Studio AI...';
+                        if (editorAiProgressBar) editorAiProgressBar.style.width = '55%';
+                        const res = await window.MattingEngine.extractMaskFast(rawCroppedCanvas);
+                        editorCachedFloatMask = res.floatMask;
+                    }
+                }
+
+                if (editorAiModelStatusText) editorAiModelStatusText.textContent = 'Applying high-definition edge matting...';
+                if (editorAiProgressBar) editorAiProgressBar.style.width = '100%';
+
+                const matte = window.MattingEngine.processMatte(rawCroppedCanvas, editorCachedFloatMask, {
+                    tolerance: editorBgTolerance,
+                    feather: editorBgFeather,
+                    edgeShift: editorBgEdgeShift,
+                    defringe: editorBgDefringe,
+                    fillHoles: true,
+                    useGuidedFilter: true
+                });
+
+                croppedCanvas = matte.canvas;
+                editorAutoRemoveBgBtn.innerHTML = '<span>✨ Background Removed</span>';
+                if (editorResetBgBtn) editorResetBgBtn.style.display = 'inline-flex';
+                if (editorBgToleranceBox) editorBgToleranceBox.style.display = 'block';
+                if (bgColorCard) bgColorCard.style.display = 'block';
+                renderPreview();
+                if (a4Area && a4Area.style.display !== 'none') {
+                    generateA4Layout();
+                }
+
+                setTimeout(() => {
+                    if (editorAiModelStatusBox) editorAiModelStatusBox.style.display = 'none';
+                }, 800);
+            } catch (err) {
+                console.error('Pro Editor AI segmentation failed:', err);
+                alert('Background removal could not complete: ' + (err.message || err));
+                editorAutoRemoveBgBtn.innerHTML = '<span>🪄 Remove Background</span>';
+                if (editorAiModelStatusBox) editorAiModelStatusBox.style.display = 'none';
+            } finally {
+                editorAutoRemoveBgBtn.disabled = false;
+            }
+        });
+    }
+
+    if (editorResetBgBtn) {
+        editorResetBgBtn.addEventListener('click', () => {
+            if (!rawCroppedCanvas) return;
+            croppedCanvas = document.createElement('canvas');
+            croppedCanvas.width = rawCroppedCanvas.width;
+            croppedCanvas.height = rawCroppedCanvas.height;
+            const rCtx = croppedCanvas.getContext('2d');
+            rCtx.drawImage(rawCroppedCanvas, 0, 0);
+            editorCachedFloatMask = null;
+            editorResetBgBtn.style.display = 'none';
+            if (editorBgToleranceBox) editorBgToleranceBox.style.display = 'none';
+            if (editorAutoRemoveBgBtn) editorAutoRemoveBgBtn.innerHTML = '<span>🪄 Remove Background</span>';
+            if (isBrushEnabled && toggleTouchupBrushBtn) toggleTouchupBrushBtn.click();
+            renderPreview();
+            if (a4Area && a4Area.style.display !== 'none') {
+                generateA4Layout();
+            }
+        });
+    }
+
+    // Live Sliders for Editor
+    if (editorBgToleranceSlider) {
+        editorBgToleranceSlider.addEventListener('input', (e) => {
+            editorBgTolerance = parseInt(e.target.value);
+            if (editorBgToleranceVal) editorBgToleranceVal.textContent = editorBgTolerance;
+            updateEditorLiveMatte();
+        });
+    }
+
+    if (editorBgFeatherSlider) {
+        editorBgFeatherSlider.addEventListener('input', (e) => {
+            editorBgFeather = parseInt(e.target.value);
+            if (editorBgFeatherVal) editorBgFeatherVal.textContent = `${editorBgFeather}px`;
+            updateEditorLiveMatte();
+        });
+    }
+
+    if (editorBgEdgeShiftSlider) {
+        editorBgEdgeShiftSlider.addEventListener('input', (e) => {
+            editorBgEdgeShift = parseInt(e.target.value);
+            if (editorBgEdgeShiftVal) editorBgEdgeShiftVal.textContent = `${editorBgEdgeShift > 0 ? '+' : ''}${editorBgEdgeShift}px`;
+            updateEditorLiveMatte();
+        });
+    }
+
+    if (editorBgDefringeToggle) {
+        editorBgDefringeToggle.addEventListener('change', (e) => {
+            editorBgDefringe = e.target.checked;
+            updateEditorLiveMatte();
+        });
+    }
+
+    // Retouch Brush Functionality
+    if (toggleTouchupBrushBtn) {
+        toggleTouchupBrushBtn.addEventListener('click', () => {
+            isBrushEnabled = !isBrushEnabled;
+            if (isBrushEnabled) {
+                toggleTouchupBrushBtn.classList.add('active');
+                toggleTouchupBrushBtn.innerHTML = '<span>Disable Brush</span>';
+                if (touchupBrushControls) touchupBrushControls.style.display = 'block';
+                if (previewCanvas) previewCanvas.classList.add('canvas-brush-active');
+            } else {
+                toggleTouchupBrushBtn.classList.remove('active');
+                toggleTouchupBrushBtn.innerHTML = '<span>Enable Brush</span>';
+                if (touchupBrushControls) touchupBrushControls.style.display = 'none';
+                if (previewCanvas) previewCanvas.classList.remove('canvas-brush-active');
+            }
+        });
+    }
+
+    if (brushModeErase && brushModeRestore) {
+        brushModeErase.addEventListener('click', () => {
+            brushMode = 'erase';
+            brushModeErase.classList.add('active');
+            brushModeRestore.classList.remove('active');
+        });
+        brushModeRestore.addEventListener('click', () => {
+            brushMode = 'restore';
+            brushModeRestore.classList.add('active');
+            brushModeErase.classList.remove('active');
+        });
+    }
+
+    if (brushSizeSlider) {
+        brushSizeSlider.addEventListener('input', (e) => {
+            brushSize = parseInt(e.target.value);
+            if (brushSizeVal) brushSizeVal.textContent = `${brushSize}px`;
+        });
+    }
+
+    function applyBrushStroke(e) {
+        if (!isBrushEnabled || !editorCachedFloatMask || !previewCanvas || !rawCroppedCanvas) return;
+        const rect = previewCanvas.getBoundingClientRect();
+        const scaleX = rawCroppedCanvas.width / rect.width;
+        const scaleY = rawCroppedCanvas.height / rect.height;
+
+        const imgX = Math.round((e.clientX - rect.left) * scaleX);
+        const imgY = Math.round((e.clientY - rect.top) * scaleY);
+        const imgRadius = Math.round((brushSize / 2) * scaleX);
+
+        const w = rawCroppedCanvas.width;
+        const h = rawCroppedCanvas.height;
+        const targetVal = brushMode === 'erase' ? 0.0 : 1.0;
+
+        for (let dy = -imgRadius; dy <= imgRadius; dy++) {
+            const py = imgY + dy;
+            if (py < 0 || py >= h) continue;
+            for (let dx = -imgRadius; dx <= imgRadius; dx++) {
+                const px = imgX + dx;
+                if (px < 0 || px >= w) continue;
+                if (dx * dx + dy * dy <= imgRadius * imgRadius) {
+                    editorCachedFloatMask[py * w + px] = targetVal;
+                }
+            }
+        }
+        updateEditorLiveMatte();
+    }
+
+    if (previewCanvas) {
+        previewCanvas.addEventListener('mousedown', (e) => {
+            if (!isBrushEnabled) return;
+            isMouseDownOnCanvas = true;
+            applyBrushStroke(e);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isMouseDownOnCanvas || !isBrushEnabled) return;
+            applyBrushStroke(e);
+        });
+
+        window.addEventListener('mouseup', () => {
+            isMouseDownOnCanvas = false;
+        });
     }
 
     // Render Preview
@@ -500,7 +973,7 @@
         `;
         
         // Draw image
-        drawImageCover(ctx, croppedCanvas, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
+        ctx.drawImage(croppedCanvas, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
         
         // Reset filter
         ctx.filter = 'none';
@@ -533,6 +1006,7 @@
         showSection(a4Area);
         hideCard(adjustmentsCard);
         showCard(sizeSelectionCard);
+        showCard(bgColorCard);
         showCard(borderCard);
         showCard(cutLinesCard);
         
@@ -602,7 +1076,7 @@
                 colsUsed: colsUsed,
                 rowsUsed: rowsUsed,
                 style: cutLineSettings.style,
-                color: cutLineSettings.color || '#ffffff',
+                color: cutLineSettings.color || '#333333',
                 lineWidth: 2,
                 showScissors: true,
                 canvasWidth: A4_WIDTH,
@@ -844,8 +1318,8 @@
     }
 
     function updatePhotoSizeFromCustom() {
-        const width = parseFloat(customWidth?.value) || 31;
-        const height = parseFloat(customHeight?.value) || 38.5;
+        const width = parseFloat(customWidth?.value) || 35;
+        const height = parseFloat(customHeight?.value) || 45;
         PHOTO_WIDTH = mmToPixels(width);
         PHOTO_HEIGHT = mmToPixels(height);
         updateSizeBadge(width, height);
@@ -872,7 +1346,7 @@
             blur(${adjustments.blur}px)
         `;
         
-        drawImageCover(tempCtx, croppedCanvas, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
+        tempCtx.drawImage(croppedCanvas, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
         tempCtx.filter = 'none';
         
         // Apply exposure
@@ -911,7 +1385,7 @@
     }
 
     // Initialize size badge
-    updateSizeBadge(31, 38.5);
+    updateSizeBadge(35, 45);
 
     // Border Event Listeners
     if (enableBorder) {
@@ -980,10 +1454,52 @@
 
     if (cutLineColorPicker) {
         cutLineColorPicker.addEventListener('input', (e) => {
-            cutLineSettings.color = e.target.value || '#ffffff';
+            cutLineSettings.color = e.target.value || '#333333';
             if (a4Area && a4Area.style.display !== 'none') {
                 generateA4Layout();
             }
+        });
+    }
+
+    // Background Color Event Listeners
+    function setEditorBgColor(color) {
+        backgroundColor = color;
+        if (editorBgColorPicker) editorBgColorPicker.value = color;
+        if (editorBgHexDisplay) editorBgHexDisplay.textContent = color.toUpperCase();
+
+        const presetBtns = document.querySelectorAll('#bgColorCard .bg-preset-btn');
+        if (presetBtns) {
+            presetBtns.forEach(btn => {
+                const btnColor = btn.getAttribute('data-color');
+                if (btnColor && btnColor.toLowerCase() === color.toLowerCase()) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        if (croppedCanvas) {
+            renderPreview();
+            if (a4Area && a4Area.style.display !== 'none') {
+                generateA4Layout();
+            }
+        }
+    }
+
+    if (editorBgColorPicker) {
+        editorBgColorPicker.addEventListener('input', (e) => {
+            setEditorBgColor(e.target.value);
+        });
+    }
+
+    const editorPresetBtns = document.querySelectorAll('#bgColorCard .bg-preset-btn');
+    if (editorPresetBtns) {
+        editorPresetBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const color = btn.getAttribute('data-color');
+                if (color) setEditorBgColor(color);
+            });
         });
     }
 
@@ -995,7 +1511,7 @@
         }
 
         try {
-            const dataUrl = targetCanvas.toDataURL('image/png');
+            const dataUrl = targetCanvas.toDataURL('image/jpeg', 1.0);
             
             let printIframe = document.getElementById('printIframe');
             if (!printIframe) {
@@ -1086,8 +1602,8 @@
             format: 'a4'
         });
         
-        const imgData = a4Canvas.toDataURL('image/png');
-        pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
+        const imgData = a4Canvas.toDataURL('image/jpeg', 1.0);
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
         pdf.save('passport-photos.pdf');
     });
 
