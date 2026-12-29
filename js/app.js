@@ -149,6 +149,7 @@
     const borderSubControls = document.getElementById('borderSubControls');
     const enableCutLines = document.getElementById('enableCutLines');
     const cutLineStyleSelect = document.getElementById('cutLineStyleSelect');
+    const cutLineColorPicker = document.getElementById('cutLineColorPicker');
     const cutLinesSubControls = document.getElementById('cutLinesSubControls');
     const generateBtn = document.getElementById('generatePdf');
     const canvas = document.getElementById('photoCanvas');
@@ -602,6 +603,19 @@
         });
     }
 
+    if (cutLineColorPicker) {
+        let currentCutLineColor = cutLineColorPicker.value;
+        const updateCutLineColor = () => {
+            if (cutLineColorPicker.value === currentCutLineColor) return;
+            currentCutLineColor = cutLineColorPicker.value;
+            if (uploadedImages.length > 0) {
+                renderPreview();
+            }
+        };
+        cutLineColorPicker.addEventListener('input', updateCutLineColor);
+        cutLineColorPicker.addEventListener('change', updateCutLineColor);
+    }
+
     // Helper function to convert mm to pixels
     function mmToPixels(mm) {
         return Math.round((mm / MM_TO_INCH) * DPI);
@@ -912,7 +926,7 @@
                 colsUsed: colsUsed,
                 rowsUsed: rowsUsed,
                 style: cutStyle,
-                color: '#333333',
+                color: cutLineColorPicker ? cutLineColorPicker.value : '#ffffff',
                 lineWidth: 2,
                 showScissors: true,
                 canvasWidth: A4_WIDTH,
